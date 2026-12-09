@@ -2,7 +2,7 @@ from fractions import Fraction
 from itertools import product
 from random import Random
 import unittest
-from analysis import Pair, analyze
+from analysis import Pair, analyze, leave_one_out
 from scenario import run
 
 
@@ -28,3 +28,12 @@ class StatsTests(unittest.TestCase):
     def test_duplicate_blocks_rejected(self):
         with self.assertRaises(ValueError):
             analyze([Pair("A",7,8),Pair("A",1,2)])
+
+    def test_every_leave_one_out_sample_matches_an_independent_refit(self):
+        rows = [Pair("A",80,81),Pair("B",120,115),Pair("C",100,140),Pair("D",42,39)]
+        center, variants = leave_one_out(rows)
+        self.assertEqual(variants[0][0],"C")
+        for name,mean,shift,p_value in variants:
+            reference = analyze(pair for pair in rows if pair.name != name)
+            self.assertEqual((mean,shift,p_value),(reference.mean,reference.mean-center,reference.p_value))
+        self.assertEqual(len(run({"fixture":"mixed","mode":"influence"})["table"]["rows"]),10)

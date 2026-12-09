@@ -27,6 +27,10 @@ export default {
         [
           "drop",
           "Exclude largest absolute change"
+        ],
+        [
+          "influence",
+          "Omit each block in turn"
         ]
       ]
     }

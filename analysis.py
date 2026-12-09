@@ -25,14 +25,17 @@ class Analysis:
     bootstrap: tuple[Fraction, Fraction]
 
 
-def analyze(pairs, seed=184):
+def validate_pairs(pairs):
     pairs = tuple(pairs)
     if not 2 <= len(pairs) <= 16 or len({p.name for p in pairs}) != len(pairs):
         raise ValueError("Provide 2–16 pairs with unique names.")
     if any(type(value) is not int or not 0 <= value <= 1_000_000
            for pair in pairs for value in (pair.baseline, pair.candidate)):
         raise ValueError("Measurements must be integers from 0 to 1,000,000.")
-    delta = [pair.delta for pair in pairs]
+    return pairs
+
+
+def exact_p_value(delta):
     observed = abs(sum(delta))
     # Enumerate sign assignments in Gray-code order. Each step flips one sign.
     total = sum(delta)
@@ -45,9 +48,30 @@ def analyze(pairs, seed=184):
         total += -change if gray & changed else change
         extreme += abs(total) >= observed
         last = gray
+    return Fraction(extreme, 1 << len(delta))
+
+
+def analyze(pairs, seed=184):
+    pairs = validate_pairs(pairs)
+    delta = [pair.delta for pair in pairs]
     rng = Random(seed)
     draws = sorted(sum(rng.choices(delta,k=len(delta))) for _ in range(4000))
     low, high = draws[99], draws[3899]
     return Analysis(pairs, Fraction(sum(delta), len(delta)), median(map(Fraction,delta)),
-                    Fraction(extreme, 1 << len(delta)),
+                    exact_p_value(delta),
                     (Fraction(low,len(delta)), Fraction(high,len(delta))))
+
+
+def leave_one_out(pairs):
+    """Summarize how removing each individual matched block changes the result."""
+    pairs = validate_pairs(pairs)
+    if len(pairs) < 3:
+        raise ValueError("Leave-one-out analysis requires at least three pairs.")
+    changes = [pair.delta for pair in pairs]
+    center = Fraction(sum(changes), len(changes))
+    rows = []
+    for index, item in enumerate(pairs):
+        remaining = changes[:index] + changes[index+1:]
+        mean = Fraction(sum(remaining), len(remaining))
+        rows.append((item.name, mean, mean-center, exact_p_value(remaining)))
+    return center, sorted(rows,key=lambda row:(-abs(row[2]),row[0]))

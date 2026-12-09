@@ -10,6 +10,8 @@ python app.py
 
 Open http://127.0.0.1:8096. Compare the consistent and mixed fixtures, then rerun after excluding the largest absolute change. The default fixture returns 2/1024 as its exact p-value. The exclusion is an exploratory sensitivity check and its result should not be reported as a new primary test.
 
+Select **Omit each block in turn** to check whether one result dominates the reported mean. The workbench sorts each refit by absolute change in the mean and reports its signed shift and exact p-value. The p-values are exploratory comparisons on overlapping samples.
+
 ## Assumptions and validation
 
 The sign-flip null assumes condition labels are exchangeable independently within blocks, as with independently randomized order in a crossover benchmark under a sharp null. Thermal drift, shared-cache carryover, run-order bias, or autocorrelation can break that design. Collect paired blocks under controlled conditions and predeclare the endpoint. The sample data are synthetic.

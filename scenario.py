@@ -1,4 +1,4 @@
-from analysis import Pair, analyze
+from analysis import Pair, analyze, leave_one_out
 
 FIXTURES = {
     "consistent": [Pair(f"B{i+1:02}", base, base+change) for i,(base,change) in enumerate(zip(
@@ -10,9 +10,23 @@ FIXTURES = {
 
 def run(inputs):
     fixture, mode = inputs.get("fixture"), inputs.get("mode")
-    if fixture not in FIXTURES or mode not in ("all","drop"):
+    if fixture not in FIXTURES or mode not in ("all","drop","influence"):
         raise ValueError("Choose a bundled benchmark and sensitivity mode.")
     rows = FIXTURES[fixture]
+    if mode == "influence":
+        center, samples = leave_one_out(rows)
+        return {
+            "summary":"Exploratory sensitivity only. Each row omits a different block from the same experiment.",
+            "metrics":[["All-block mean",f"{float(center):+.2f} ms"],["Variants",len(samples)],
+                       ["Greatest mean shift",f"{abs(float(samples[0][2])):.2f} ms"]],
+            "chart":{"title":"Absolute effect on mean change (ms)","points":[
+                {"label":label,"value":round(abs(float(shift)),2),
+                 "detail":f"Omit {label} · mean shift {float(shift):+.2f} ms"}
+                for label,_,shift,_ in samples]},
+            "table":{"title":"Leave-one-out sensitivity","columns":["Omitted block","Mean change (ms)","Shift (ms)","Exact p"],
+                     "rows":[[label,round(float(mean),3),round(float(shift),3),f"{float(p):.5f}"]
+                             for label,mean,shift,p in samples]},
+        }
     omitted = max(rows,key=lambda pair: abs(pair.delta)) if mode == "drop" else None
     result = analyze(pair for pair in rows if pair != omitted)
     low, high = (float(value) for value in result.bootstrap)
